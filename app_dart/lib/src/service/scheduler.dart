@@ -608,7 +608,7 @@ class Scheduler {
     final isFusion = slug == Config.flutterSlug;
 
     final logCrumb =
-        'triggerTargetsForMergeGroup($slug, $headSha, ${isFusion ? 'real' : 'simulated'})';
+        'handleMergeGroupEvent($slug, $headSha, ${isFusion ? 'real' : 'simulated'})';
 
     if (isFusion) {
       // Temporarily trigger content-aware-hash for merge groups.
@@ -1220,7 +1220,7 @@ defined in:
     }
     final requestor = check.isMergeGroup ? 'merge group' : 'pull request';
     final logCrumb =
-        'checkCompleted(${check.name}, $requestor, ${check.slug}, ${check.sha}, ${check.status})';
+        'processBuildCompleted(${check.name}, $requestor, ${check.slug}, ${check.sha}, ${check.status})';
 
     final isFusion = check.slug == Config.flutterSlug;
     if (!isFusion && check.isMergeGroup) {

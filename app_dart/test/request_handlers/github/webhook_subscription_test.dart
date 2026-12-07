@@ -3796,6 +3796,11 @@ void foo() {
             ),
             logThat(
               message: equals(
+                'handleMergeGroupEvent(flutter/packages, c9affbbb12aa40cb3afbe94b9ea6b119a256bebf, simulated): scheduling merge group checks',
+              ),
+            ),
+            logThat(
+              message: equals(
                 'triggerTargetsForMergeGroup(flutter/packages, c9affbbb12aa40cb3afbe94b9ea6b119a256bebf, simulated): scheduling merge group checks',
               ),
             ),
