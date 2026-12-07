@@ -600,8 +600,6 @@ class Scheduler {
     return ciValidationCheckRun;
   }
 
-  static Duration debugCheckPretendDelay = const Duration(minutes: 1);
-
   Future<void> handleMergeGroupEvent({
     required cocoon_checks.MergeGroupEvent mergeGroupEvent,
   }) async {

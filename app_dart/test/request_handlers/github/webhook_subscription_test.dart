@@ -3749,10 +3749,6 @@ void foo() {
   });
 
   group('github webhook merge_group event', () {
-    setUpAll(() {
-      Scheduler.debugCheckPretendDelay = Duration.zero;
-    });
-
     setUp(() {
       gerritService.commitsValue = [
         generateGerritCommit('c9affbbb12aa40cb3afbe94b9ea6b119a256bebf', 1),
