@@ -624,7 +624,7 @@ class LuciBuildService {
   }) async {
     final checkName = checkRunEvent.checkRun!.name!;
 
-    final builds = await getProdBuilds(builderName: checkName);
+    final builds = await getProdBuilds(builderName: checkName, sha: commit.sha);
     if (builds.isEmpty) {
       throw NoBuildFoundException('Unable to find prod build.');
     }

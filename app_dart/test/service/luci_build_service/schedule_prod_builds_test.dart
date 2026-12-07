@@ -851,6 +851,104 @@ void main() {
       expect(pubSub.messages, hasLength(1));
     });
 
+    test('copies the build of the rerun commit, not the newest build', () async {
+      when(
+        mockGithubChecksUtil.createCheckRun(any, any, any, any),
+      ).thenAnswer((_) async => generateCheckRun(1, name: 'Linux 1'));
+
+      final CheckRunEvent checkRunEvent;
+      {
+        final pushMessage = generateCheckRunEvent(
+          action: 'created',
+          numberOfPullRequests: 1,
+        );
+        final jsonMap = json.decode(pushMessage.data!) as Map<String, Object?>;
+        checkRunEvent = CheckRunEvent.fromJson(
+          json.decode(jsonMap['2'] as String) as Map<String, Object?>,
+        );
+      }
+      final checkName = checkRunEvent.checkRun!.name!;
+
+      // The builds of the builder, newest first, as BuildBucket returns them.
+      final builds = [
+        generateBbv2Build(
+          Int64(998),
+          name: checkName,
+          input: bbv2.Build_Input(
+            properties: bbv2.Struct(
+              fields: {'content_hash': bbv2.Value(stringValue: 'newer-hash')},
+            ),
+          ),
+          tags: [
+            bbv2.StringPair(key: 'buildset', value: 'commit/git/newer'),
+            bbv2.StringPair(key: 'user_agent', value: 'flutter-cocoon'),
+          ],
+        ),
+        generateBbv2Build(
+          Int64(999),
+          name: checkName,
+          input: bbv2.Build_Input(
+            properties: bbv2.Struct(
+              fields: {'content_hash': bbv2.Value(stringValue: 'older-hash')},
+            ),
+          ),
+          tags: [
+            bbv2.StringPair(key: 'buildset', value: 'commit/git/older'),
+            bbv2.StringPair(key: 'user_agent', value: 'flutter-cocoon'),
+          ],
+        ),
+      ];
+
+      // Like BuildBucket, only return the builds of the requested builder that
+      // have every requested tag.
+      when(mockBuildBucketClient.batch(any)).thenAnswer((i) async {
+        final [bbv2.BatchRequest request] = i.positionalArguments;
+        final predicate = request.requests.single.searchBuilds.predicate;
+        return bbv2.BatchResponse(
+          responses: [
+            bbv2.BatchResponse_Response(
+              searchBuilds: bbv2.SearchBuildsResponse(
+                builds: builds.where(
+                  (build) =>
+                      build.builder == predicate.builder &&
+                      predicate.tags.every(build.tags.contains),
+                ),
+              ),
+            ),
+          ],
+        );
+      });
+
+      final fsCommit = generateFirestoreCommit(0, sha: 'older');
+
+      final fsTask = generateFirestoreTask(0, commitSha: fsCommit.sha);
+      firestore.putDocument(fsTask);
+
+      await luci.reschedulePostsubmitBuildUsingCheckRunEvent(
+        checkRunEvent,
+        commit: fsCommit.toRef(),
+        target: generateTarget(0),
+        task: fsTask,
+      );
+
+      final bbv2.ScheduleBuildRequest scheduleBuild;
+      {
+        final batchRequest = bbv2.BatchRequest().createEmptyInstance();
+        batchRequest.mergeFromProto3Json(pubSub.messages.single);
+
+        expect(batchRequest.requests, hasLength(1));
+        scheduleBuild = batchRequest.requests.single.scheduleBuild;
+      }
+
+      expect(scheduleBuild.tags.where((tag) => tag.key == 'buildset'), [
+        bbv2.StringPair(key: 'buildset', value: 'commit/git/older'),
+      ]);
+      expect(
+        scheduleBuild.properties.fields['content_hash'],
+        bbv2.Value(stringValue: 'older-hash'),
+      );
+    });
+
     test('throws NoBuildFoundException when no prod build is found', () async {
       when(mockBuildBucketClient.batch(any)).thenAnswer((_) async {
         return bbv2.BatchResponse();
