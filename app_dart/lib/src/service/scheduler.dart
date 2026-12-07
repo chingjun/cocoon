@@ -1268,12 +1268,6 @@ defined in:
       );
     }
 
-    // First; check if we even recorded anything. This can occur if we've already passed the check_run and
-    // have moved on to running more tests (which wouldn't be present in our document).
-    if (!stagingConclusion.isOk) {
-      return false;
-    }
-
     // If an internal error happened in Cocoon, we need human assistance to
     // figure out next steps.
     if (stagingConclusion.result ==
@@ -1283,9 +1277,13 @@ defined in:
       // fail. The safest thing to do is to kick the pull request out of the queue
       // and let humans sort it out. If the group is left hanging in the queue, it
       // will hold up all other PRs that are trying to land.
-      if (check.isMergeGroup) {
+      //
+      // The guard is not known when the staging document was not found, in
+      // which case there is nothing to fail.
+      final mergeQueueGuard = stagingConclusion.mergeQueueGuard;
+      if (check.isMergeGroup && mergeQueueGuard != null) {
         await _completeArtifacts(check.sha, false);
-        final guard = checkRunFromString(stagingConclusion.mergeQueueGuard!);
+        final guard = checkRunFromString(mergeQueueGuard);
         await failGuardForMergeGroup(
           slug: check.slug,
           lock: guard,
@@ -1294,6 +1292,12 @@ defined in:
           details: stagingConclusion.details,
         );
       }
+      return false;
+    }
+
+    // Check if we even recorded anything. This can occur if we've already passed the check_run and
+    // have moved on to running more tests (which wouldn't be present in our document).
+    if (!stagingConclusion.isOk) {
       return false;
     }
 

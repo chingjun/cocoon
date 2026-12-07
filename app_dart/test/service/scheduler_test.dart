@@ -4276,6 +4276,263 @@ targets:
       );
 
       test(
+        'fails the merge queue guard on an invalid state transition (merge group)',
+        () async {
+          final pullRequest = generatePullRequest();
+          final mergeQueueGuard = generateCheckRun(
+            5678,
+            name: Config.kMergeQueueLockName,
+            startedAt: DateTime.now(),
+          );
+
+          await CiStaging.initializeDocument(
+            firestoreService: firestore,
+            slug: pullRequest.base!.repo!.slug(),
+            sha: pullRequest.head!.sha!,
+            stage: CiStage.fusionEngineBuild,
+            tasks: ['Linux engine_build', 'Mac engine_build'],
+            checkRunGuard: '$mergeQueueGuard',
+          );
+
+          final userData = PresubmitUserData(
+            commit: CommitRef(
+              slug: pullRequest.base!.repo!.slug(),
+              sha: pullRequest.head!.sha!,
+              branch: 'gh-readonly-queue/master/pr-123-abc',
+            ),
+            checkRunId: 1,
+            checkSuiteId: 2,
+          );
+
+          final build = generateBbv2Build(
+            Int64(1),
+            name: 'Linux engine_build',
+            status: bbv2.Status.SUCCESS,
+            tags: [bbv2.StringPair(key: 'current_attempt', value: '1')],
+          );
+
+          final check = PresubmitCompletedJob.fromBuild(build, userData);
+
+          // The build is recorded as succeeded: merge queue guard remains
+          // locked while 'Mac engine_build' is still pending.
+          expect(await scheduler.processBuildCompleted(check), isFalse);
+          verifyNever(
+            mockGithubChecksUtil.updateCheckRun(
+              any,
+              any,
+              any,
+              status: anyNamed('status'),
+              conclusion: anyNamed('conclusion'),
+              detailsUrl: anyNamed('detailsUrl'),
+              output: anyNamed('output'),
+              actions: anyNamed('actions'),
+            ),
+          );
+
+          // Recording the same conclusion again is not a valid state
+          // transition, which is reported as an internal error.
+          expect(await scheduler.processBuildCompleted(check), isFalse);
+
+          final verification = verify(
+            mockGithubChecksUtil.updateCheckRun(
+              any,
+              pullRequest.base!.repo!.slug(),
+              argThat(
+                isA<CheckRun>().having(
+                  (c) => c.name,
+                  'name',
+                  Config.kMergeQueueLockName,
+                ),
+              ),
+              status: CheckRunStatus.completed,
+              conclusion: CheckRunConclusion.failure,
+              output: captureAnyNamed('output'),
+            ),
+          );
+          verification.called(1);
+          final output = verification.captured.single as CheckRunOutput;
+          expect(
+            output.summary,
+            'Not a valid state transition for Linux engine_build',
+          );
+          expect(fakeContentAwareHash.completedShas, [
+            (commitSha: pullRequest.head!.sha!, successful: false),
+          ]);
+        },
+      );
+
+      test(
+        'does not throw on an internal error when the merge queue guard is unknown (merge group)',
+        () async {
+          final pullRequest = generatePullRequest();
+
+          // No staging document was initialized for this merge group, so the
+          // conclusion cannot be recorded and the guard is not known.
+          final userData = PresubmitUserData(
+            commit: CommitRef(
+              slug: pullRequest.base!.repo!.slug(),
+              sha: pullRequest.head!.sha!,
+              branch: 'gh-readonly-queue/master/pr-123-abc',
+            ),
+            checkRunId: 1,
+            checkSuiteId: 2,
+          );
+
+          final build = generateBbv2Build(
+            Int64(1),
+            name: 'Linux engine_build',
+            status: bbv2.Status.SUCCESS,
+            tags: [bbv2.StringPair(key: 'current_attempt', value: '1')],
+          );
+
+          final check = PresubmitCompletedJob.fromBuild(build, userData);
+
+          expect(await scheduler.processBuildCompleted(check), isFalse);
+
+          verifyNever(
+            mockGithubChecksUtil.updateCheckRun(
+              any,
+              any,
+              any,
+              status: anyNamed('status'),
+              conclusion: anyNamed('conclusion'),
+              detailsUrl: anyNamed('detailsUrl'),
+              output: anyNamed('output'),
+              actions: anyNamed('actions'),
+            ),
+          );
+          expect(fakeContentAwareHash.completedShas, isEmpty);
+        },
+      );
+
+      test(
+        'does not update check runs on an internal error (pull request)',
+        () async {
+          final pullRequest = generatePullRequest();
+
+          // No presubmit guard was initialized for this pull request, so the
+          // conclusion cannot be recorded.
+          final userData = PresubmitUserData(
+            commit: CommitRef(
+              slug: pullRequest.base!.repo!.slug(),
+              sha: pullRequest.head!.sha!,
+              branch: pullRequest.head!.ref!,
+            ),
+            guardCheckRunId: 1234,
+            stage: CiStage.fusionEngineBuild,
+            checkSuiteId: 2,
+            pullRequestNumber: pullRequest.number,
+          );
+
+          final build = generateBbv2Build(
+            Int64(1),
+            name: 'Linux engine_build',
+            status: bbv2.Status.SUCCESS,
+            tags: [bbv2.StringPair(key: 'current_attempt', value: '1')],
+          );
+
+          final check = PresubmitCompletedJob.fromBuild(build, userData);
+
+          expect(await scheduler.processBuildCompleted(check), isFalse);
+
+          verifyNever(
+            mockGithubChecksUtil.updateCheckRun(
+              any,
+              any,
+              any,
+              status: anyNamed('status'),
+              conclusion: anyNamed('conclusion'),
+              detailsUrl: anyNamed('detailsUrl'),
+              output: anyNamed('output'),
+              actions: anyNamed('actions'),
+            ),
+          );
+          expect(fakeContentAwareHash.completedShas, isEmpty);
+        },
+      );
+
+      test(
+        'does not fail the merge queue guard when the check run is not in any CI stage (merge group)',
+        () async {
+          final pullRequest = generatePullRequest();
+          final mergeQueueGuard = generateCheckRun(
+            5678,
+            name: Config.kMergeQueueLockName,
+            startedAt: DateTime.now(),
+          );
+
+          await CiStaging.initializeDocument(
+            firestoreService: firestore,
+            slug: pullRequest.base!.repo!.slug(),
+            sha: pullRequest.head!.sha!,
+            stage: CiStage.fusionEngineBuild,
+            tasks: ['Linux engine_build'],
+            checkRunGuard: '$mergeQueueGuard',
+          );
+
+          await CiStaging.initializeDocument(
+            firestoreService: firestore,
+            slug: pullRequest.base!.repo!.slug(),
+            sha: pullRequest.head!.sha!,
+            stage: CiStage.fusionTests,
+            tasks: ['Linux test'],
+            checkRunGuard: '$mergeQueueGuard',
+          );
+
+          final userData = PresubmitUserData(
+            commit: CommitRef(
+              slug: pullRequest.base!.repo!.slug(),
+              sha: pullRequest.head!.sha!,
+              branch: 'gh-readonly-queue/master/pr-123-abc',
+            ),
+            checkRunId: 1,
+            checkSuiteId: 2,
+          );
+
+          final build = generateBbv2Build(
+            Int64(1),
+            name: 'Linux untracked',
+            status: bbv2.Status.SUCCESS,
+            tags: [bbv2.StringPair(key: 'current_attempt', value: '1')],
+          );
+
+          final check = PresubmitCompletedJob.fromBuild(build, userData);
+
+          expect(await scheduler.processBuildCompleted(check), isFalse);
+
+          verifyNever(
+            mockGithubChecksUtil.updateCheckRun(
+              any,
+              any,
+              any,
+              status: anyNamed('status'),
+              conclusion: anyNamed('conclusion'),
+              detailsUrl: anyNamed('detailsUrl'),
+              output: anyNamed('output'),
+              actions: anyNamed('actions'),
+            ),
+          );
+          expect(fakeContentAwareHash.completedShas, isEmpty);
+
+          expect(
+            firestore,
+            existsInStorage(CiStaging.metadata, [
+              isCiStaging
+                  .hasStage(CiStage.fusionEngineBuild)
+                  .hasRemaining(1)
+                  .hasCheckRuns({
+                    'Linux engine_build': TaskConclusion.scheduled,
+                  }),
+              isCiStaging
+                  .hasStage(CiStage.fusionTests)
+                  .hasRemaining(1)
+                  .hasCheckRuns({'Linux test': TaskConclusion.scheduled}),
+            ]),
+          );
+        },
+      );
+
+      test(
         'requires action with failed checks list when check fails for unified check run (pull request)',
         () async {
           final pullRequest = generatePullRequest();
