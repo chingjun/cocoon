@@ -62,6 +62,14 @@ void main() {
       expect(range.contains(start.subtract(const Duration(days: 1))), isFalse);
       expect(range.contains(end.add(const Duration(days: 1))), isFalse);
     });
+
+    test('throws if start is not before end', () {
+      final start = DateTime(2020, 1, 1);
+      final end = DateTime(2020, 1, 2);
+
+      expect(() => TimeRange.between(start, start), throwsArgumentError);
+      expect(() => TimeRange.between(end, start), throwsArgumentError);
+    });
   });
 
   group('TimeRange.before', () {

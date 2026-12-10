@@ -133,7 +133,7 @@ final class SpecificTimeRange extends TimeRange {
     DateTime this.end, {
     this.exclusive = false,
   }) {
-    if (start!.isAfter(end!)) {
+    if (!start!.isBefore(end!)) {
       throw ArgumentError.value(
         start,
         'start',
