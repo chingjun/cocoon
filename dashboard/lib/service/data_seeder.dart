@@ -29,14 +29,13 @@ class DataSeeder {
       return;
     }
 
-    // Use a fixed seed for reproducibility in tests, matching DevelopmentCocoonService
+    // Default to the current time; tests pass a fixed [now] for reproducibility
     now ??= DateTime.now();
-    final random = math.Random(now.millisecondsSinceEpoch);
 
     // Seed Commits and Tasks
     for (final repo in ['flutter', 'cocoon', 'packages']) {
       final branch = defaultBranches[repo]!;
-      _seedCommitStatuses(now, random, repo, branch);
+      _seedCommitStatuses(now, repo, branch);
     }
 
     // Seed Tree Status Changes
@@ -831,12 +830,7 @@ Additionally, if the change to the default padding is intended to be global acro
     )..name = docName;
   }
 
-  void _seedCommitStatuses(
-    DateTime now,
-    math.Random random,
-    String repo,
-    String branch,
-  ) {
+  void _seedCommitStatuses(DateTime now, String repo, String branch) {
     const commitGap = 2 * 60 * 1000; // 2 minutes between commits
     final baseTimestamp = now.millisecondsSinceEpoch;
 
