@@ -198,7 +198,7 @@ class TaskOverlayContents extends StatelessWidget {
   static const String rerunErrorMessage = 'Failed to rerun task.';
   @visibleForTesting
   static const String rerunSuccessMessage =
-      'Devicelab is rerunning the task. This can take a minute to propagate.';
+      'Rerun scheduled. This can take a minute to propagate.';
   @visibleForTesting
   static const Duration rerunSnackBarDuration = Duration(seconds: 15);
 
