@@ -3627,7 +3627,7 @@ void foo() {
 
         await tester.post(webhook);
 
-        verifyNever(commitService.handlePushGithubRequest(any)).called(0);
+        verifyNever(commitService.handlePushGithubRequest(any));
       },
     );
 
@@ -3638,7 +3638,7 @@ void foo() {
 
         await tester.post(webhook);
 
-        verifyNever(commitService.handlePushGithubRequest(any)).called(0);
+        verifyNever(commitService.handlePushGithubRequest(any));
       },
     );
   });
@@ -3654,7 +3654,7 @@ void foo() {
 
         await tester.post(webhook);
 
-        verifyNever(commitService.handleCreateGithubRequest(any)).called(0);
+        verifyNever(commitService.handleCreateGithubRequest(any));
       },
     );
 
