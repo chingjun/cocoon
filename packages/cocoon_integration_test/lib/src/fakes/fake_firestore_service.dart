@@ -91,7 +91,7 @@ abstract base class _FakeInMemoryFirestoreService
     );
   }
 
-  /// Resolves a full path a [Document.name] by a collection and document ID.
+  /// Resolves a full path (a [Document.name]) by a collection and document ID.
   String resolveDocumentName(String collectionId, String documentId) {
     return p.posix.join(
       'projects',
@@ -151,7 +151,7 @@ abstract base class _FakeInMemoryFirestoreService
   /// [Document.name] must be set, or this method fails.
   ///
   /// If [created] is set, it is used, otherwise [DateTime.now] is used for
-  /// a new document, and the _prevous_ [Document.createTime] is used for a
+  /// a new document, and the _previous_ [Document.createTime] is used for a
   /// pre-existing document.
   ///
   /// If [updated] is set, it is used, otherwise [DateTime.now] is used.
@@ -249,7 +249,7 @@ abstract base class _FakeInMemoryFirestoreService
   /// [Document.name] must be set, or this method fails.
   ///
   /// If [created] is set, it is used, otherwise [DateTime.now] is used for
-  /// a new document, and the _prevous_ [Document.createTime] is used for a
+  /// a new document, and the _previous_ [Document.createTime] is used for a
   /// pre-existing document.
   ///
   /// If [updated] is set, it is used, otherwise [DateTime.now] is used.
@@ -622,7 +622,7 @@ abstract base class _FakeInMemoryFirestoreService
 
   static void _validateFilterMap(Map<String, Object> filters) {
     for (final MapEntry(key: fieldAndOp, value: value) in filters.entries) {
-      final [..., operator] = fieldAndOp.trim().split(' ');
+      final (_, operator) = FirestoreService.parseFilterString(fieldAndOp);
       if (operator == 'not-in') {
         FirestoreService.validateNotInValue(value, fieldAndOp);
       }
@@ -634,8 +634,10 @@ abstract base class _FakeInMemoryFirestoreService
     Map<String, Object> filters,
   ) {
     for (final MapEntry(key: fieldAndOp, value: value) in filters.entries) {
-      final [...fieldNameParts, operator] = fieldAndOp.trim().split(' ');
-      final fieldValue = fields[fieldNameParts.join(' ')];
+      final (fieldName, operator) = FirestoreService.parseFilterString(
+        fieldAndOp,
+      );
+      final fieldValue = fields[fieldName];
 
       // bool can be == or !=, but not compared.
       switch (operator) {
@@ -790,7 +792,7 @@ final class _InStorage<T extends AppDocument<T>> extends Matcher {
   ) {
     if (item is! FakeFirestoreService) {
       return mismatchDescription
-          .add('Expected a FakeFirestoreService, but got a')
+          .add('Expected a FakeFirestoreService, but got a ')
           .addDescriptionOf(item);
     }
     final documentsOfType = [

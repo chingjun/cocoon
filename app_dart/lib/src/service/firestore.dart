@@ -26,6 +26,11 @@ const String kDocumentParent = '$kDatabase/documents';
 const String kFieldFilterOpEqual = 'EQUAL';
 const String kFieldFilterOpNotEqual = 'NOT_EQUAL';
 const String kFieldFilterOpNotIn = 'NOT_IN';
+const String kFieldFilterOpLessThanOrEqual = 'LESS_THAN_OR_EQUAL';
+const String kFieldFilterOpLessThan = 'LESS_THAN';
+const String kFieldFilterOpGreaterThanOrEqual = 'GREATER_THAN_OR_EQUAL';
+const String kFieldFilterOpGreaterThan = 'GREATER_THAN';
+const String kFieldFilterOpArrayContains = 'ARRAY_CONTAINS';
 const String kCompositeFilterOpAnd = 'AND';
 const String kCompositeFilterOpOr = 'OR';
 const String kQueryOrderDescending = 'DESCENDING';
@@ -35,18 +40,18 @@ const int kFilterStringSpaceSplitElements = 2;
 const int kFilterStringSpaceSplitOpIndex = 1;
 
 const Map<String, String> kRelationMapping = <String, String>{
-  '=': 'EQUAL',
-  '<=': 'LESS_THAN_OR_EQUAL',
-  '<': 'LESS_THAN',
-  '>=': 'GREATER_THAN_OR_EQUAL',
-  '>': 'GREATER_THAN',
-  '!=': 'NOT_EQUAL',
-  '@>': 'ARRAY_CONTAINS',
+  '=': kFieldFilterOpEqual,
+  '<=': kFieldFilterOpLessThanOrEqual,
+  '<': kFieldFilterOpLessThan,
+  '>=': kFieldFilterOpGreaterThanOrEqual,
+  '>': kFieldFilterOpGreaterThan,
+  '!=': kFieldFilterOpNotEqual,
+  '@>': kFieldFilterOpArrayContains,
   'not-in': kFieldFilterOpNotIn,
 };
 
 final kFieldMapRegExp = RegExp(
-  r'^\s*(\w+)\s+('
+  r'^\s*(\S(?:.*?\S)?)\s+('
   '${kRelationMapping.keys.map(RegExp.escape).join("|")}'
   r')\s*$',
 );
@@ -156,7 +161,7 @@ mixin FirestoreQueries {
       );
     }
 
-    // For tasks, therer is no reason to _not_ order this way.
+    // For tasks, there is no reason to _not_ order this way.
     final orderMap = {Task.fieldCreateTimestamp: kQueryOrderDescending};
     final documents = await query(
       kTaskCollectionId,
@@ -184,7 +189,7 @@ mixin FirestoreQueries {
     );
   }
 
-  /// Returns _all_ tasks running against the speificed [commitSha].
+  /// Returns _all_ tasks running against the specified [commitSha].
   Future<List<Task>> queryAllTasksForCommit({
     required String commitSha,
     TaskStatus? status,
@@ -487,6 +492,24 @@ class FirestoreService with FirestoreQueries {
     }
   }
 
+  /// Parses a filter key (e.g. `'Dashboard Checks ='`) into `(fieldName, operator)`.
+  ///
+  /// Throws [ArgumentError] if [filterString] does not match [kFieldMapRegExp]
+  /// or uses an unrecognized operator.
+  static (String fieldName, String operator) parseFilterString(
+    String filterString,
+  ) {
+    final match = kFieldMapRegExp.firstMatch(filterString);
+    if (match == null) {
+      throw ArgumentError("Invalid filter string '$filterString'.");
+    }
+    final [name!, comparison!] = match.groups([1, 2]);
+    if (!kRelationMapping.containsKey(comparison)) {
+      throw ArgumentError("Invalid filter comparison in '$filterString'.");
+    }
+    return (name, comparison);
+  }
+
   /// Generates Firestore query filter based on "human" read conditions.
   Filter _generateFilter(
     Map<String, Object> filterMap,
@@ -494,24 +517,18 @@ class FirestoreService with FirestoreQueries {
   ) {
     final filters = <Filter>[];
     filterMap.forEach((filterString, comparisonOject) {
-      final match = kFieldMapRegExp.firstMatch(filterString);
-      if (match == null) {
-        throw ArgumentError("Invalid filter string '$filterString'.");
-      }
-      final [name!, comparison!] = match.groups([1, 2]);
-      final op = kRelationMapping[comparison];
-      if (op == null) {
-        throw ArgumentError("Invalid filter comparison in '$filterString'.");
-      }
+      final (name, comparison) = parseFilterString(filterString);
+      final op = kRelationMapping[comparison]!;
       if (op == kFieldFilterOpNotIn) {
         validateNotInValue(comparisonOject, filterString);
       }
 
+      final escapedName = name.replaceAll(r'\', r'\\').replaceAll('`', r'\`');
       final value = _getValueFromFilter(comparisonOject);
       filters.add(
         Filter(
           fieldFilter: FieldFilter(
-            field: FieldReference(fieldPath: '`$name`'),
+            field: FieldReference(fieldPath: '`$escapedName`'),
             op: op,
             value: value,
           ),
@@ -585,7 +602,7 @@ class FirestoreService with FirestoreQueries {
 ///
 /// Null `exists` means either update when a document exists or insert when a document doesn't.
 /// `exists = false` means inserting a new document, assuming a document doesn't exist.
-/// `exists = true` means updating an existing document, assuming it exisits.
+/// `exists = true` means updating an existing document, assuming it exists.
 List<Write> documentsToWrites(List<Document> documents, {bool? exists}) {
   return documents
       .map(

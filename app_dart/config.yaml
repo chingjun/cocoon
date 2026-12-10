@@ -46,6 +46,11 @@ orderedPresubmit:
 
 # Whether to block PR merge until all requested or explicit reviewers have approved.
 wantLgtm:
-  enabled: false
+  enabled: true
   useForAllRepos: false
-  enabledRepos: []
+  enabledRepos:
+    - flutter/cocoon
+    - flutter/core-packages
+    - flutter/flutter
+    - flutter/packages
+    - flutter/rfc
