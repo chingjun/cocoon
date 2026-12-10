@@ -761,7 +761,7 @@ Future<void> _expectTaskBoxColorWithStatus(
   TaskStatus status,
   Color expectedColor,
 ) async {
-  const double cellSize = 18;
+  const double cellSize = 20;
   const cellPixelSize = cellSize * 3.0;
   const cellPixelArea = cellPixelSize * cellPixelSize;
   await tester.pumpWidget(
@@ -797,7 +797,7 @@ Future<void> _expectTaskBoxColorWithStatus(
     return (await renderObject!.toImage()).toByteData();
   });
   expect(pixels!.lengthInBytes, (cellPixelArea * 4).round());
-  const padding = 4.0;
+  const padding = 2.0;
   final rgba = pixels.getUint32(
     (((cellPixelSize * (cellSize + padding)) + cellSize + padding).ceil()) * 4,
   );
