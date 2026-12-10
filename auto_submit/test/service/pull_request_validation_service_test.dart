@@ -108,7 +108,7 @@ void main() {
 
       expect(githubService.issueComment, isNull);
       expect(githubService.labelRemoved, false);
-      assert(pubsub.messagesQueue.isNotEmpty);
+      expect(pubsub.messagesQueue, isNotEmpty);
     },
   );
 
@@ -160,7 +160,7 @@ void main() {
     // acknowledged.
     expect(githubService.issueComment, isNull);
     expect(githubService.labelRemoved, isFalse);
-    assert(pubsub.messagesQueue.isEmpty);
+    expect(pubsub.messagesQueue, isEmpty);
   });
 
   // This tests for valid pull request where tree status was not ready for
@@ -201,7 +201,7 @@ void main() {
 
       expect(githubService.issueComment, isNull);
       expect(githubService.labelRemoved, false);
-      assert(pubsub.messagesQueue.isNotEmpty);
+      expect(pubsub.messagesQueue, isNotEmpty);
     },
   );
 
@@ -348,7 +348,7 @@ void main() {
 
         expect(githubService.issueComment, isNotNull);
         expect(githubService.labelRemoved, true);
-        assert(pubsub.messagesQueue.isEmpty);
+        expect(pubsub.messagesQueue, isEmpty);
       },
     );
 
@@ -397,7 +397,7 @@ void main() {
           contains('This pull request has the `missing-tests` label'),
         );
         expect(githubService.labelRemoved, isTrue);
-        assert(pubsub.messagesQueue.isEmpty);
+        expect(pubsub.messagesQueue, isEmpty);
       },
     );
 
@@ -451,7 +451,7 @@ void main() {
 
         expect(githubService.issueComment, isNull);
         expect(githubService.labelRemoved, isFalse);
-        assert(pubsub.messagesQueue.isEmpty);
+        expect(pubsub.messagesQueue, isEmpty);
       },
     );
 
@@ -505,7 +505,7 @@ void main() {
 
         expect(githubService.issueComment, isNull);
         expect(githubService.labelRemoved, isFalse);
-        assert(pubsub.messagesQueue.isEmpty);
+        expect(pubsub.messagesQueue, isEmpty);
       },
     );
 
@@ -547,7 +547,7 @@ void main() {
 
         expect(githubService.issueComment, isNull);
         expect(githubService.labelRemoved, false);
-        assert(pubsub.messagesQueue.isNotEmpty);
+        expect(pubsub.messagesQueue, isNotEmpty);
       },
     );
 
@@ -597,7 +597,7 @@ void main() {
       // acknowledged.
       expect(githubService.issueComment, isNull);
       expect(githubService.labelRemoved, isFalse);
-      assert(pubsub.messagesQueue.isEmpty);
+      expect(pubsub.messagesQueue, isEmpty);
     });
 
     test('includes PR description in commit message', () async {
@@ -940,7 +940,7 @@ This is the second line in a paragraph.''');
         ),
       );
       expect(pubsub.acks, contains((subscription: 'test-sub', ackId: 'test')));
-      assert(pubsub.messagesQueue.isEmpty);
+      expect(pubsub.messagesQueue, isEmpty);
     });
   });
 }
